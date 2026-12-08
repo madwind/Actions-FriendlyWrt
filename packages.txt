@@ -1,0 +1,5 @@
+# Additional packages; official device defaults are retained.
+luci
+luci-app-attendedsysupgrade
+luci-app-nftflow
+xray-core
