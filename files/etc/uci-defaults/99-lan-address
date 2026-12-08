@@ -1,0 +1,11 @@
+#!/bin/sh
+# Change the stock LAN address only; preserve an existing custom address.
+[ "$(uci -q get network.lan.proto)" = static ] || exit 0
+case "$(uci -q get network.lan.ipaddr)" in
+    192.168.1.1|192.168.1.1/24)
+        uci -q delete network.lan.ipaddr
+        uci add_list network.lan.ipaddr='192.168.2.1/24' || exit 1
+        uci commit network || exit 1
+        ;;
+esac
+exit 0

@@ -8,7 +8,7 @@
 - Release image: SquashFS sysupgrade
 - 官方设备默认包保留，额外软件包由 packages.txt 管理。
 - nftflow 从 madwind/openwrt-packages 下载，固定到本次构建的 repo 提交并校验 SHA256；运行时保留原有签名软件源。
-- 不预设密码、网络地址或 PPPoE 凭据。
+- 默认 LAN 地址为 192.168.2.1/24；首次启动仅替换官方默认地址，保留其他已有 LAN 地址。不预设密码或 PPPoE 凭据。
 
 ## 构建
 

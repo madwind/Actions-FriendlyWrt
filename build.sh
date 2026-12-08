@@ -50,6 +50,11 @@ mkdir -p "$work/files/etc/apk/keys" "$work/files/etc/apk/repositories.d"
 get "$feed/keys/madwind.pem" "$work/files/etc/apk/keys/madwind.pem"
 printf '%s\n' 'https://raw.githubusercontent.com/madwind/openwrt-packages/repo/25.12/aarch64_generic/packages.adb' > "$work/files/etc/apk/repositories.d/customfeeds.list"
 
+# Apply the default LAN address on first boot without overriding restored settings.
+mkdir -p "$work/files/etc/uci-defaults"
+cp "$root/files/etc/uci-defaults/99-lan-address" "$work/files/etc/uci-defaults/99-lan-address"
+chmod 0755 "$work/files/etc/uci-defaults/99-lan-address"
+
 packages="$(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$root/packages.txt" | xargs)"
 cd "$builder"
 make image PROFILE="$profile" ROOTFS_PARTSIZE="$size" PACKAGES="$packages" FILES="$work/files"
