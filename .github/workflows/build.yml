@@ -31,6 +31,12 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends --no-upgrade "${missing[@]}"
           fi
+      - name: Restore Image Builder cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/openwrt-imagebuilder
+          key: imagebuilder-${{ github.run_id }}
+          restore-keys: imagebuilder-
       - name: Assemble firmware
         env:
           GH_TOKEN: ${{ github.token }}

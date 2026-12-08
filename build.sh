@@ -75,8 +75,38 @@ if [[ "${SKIP_EXISTING:-0}" == 1 ]] && gh release view "$tag" >/dev/null 2>&1; t
     exit 0
 fi
 
-get "$base/$ib" "$ib"
-printf '%s  %s\n' "$ib_hash" "$ib" | sha256sum -c -
+# Only accept bytes matching the official directory's SHA256.
+cache="${HOME}/.cache/openwrt-imagebuilder/$ib_hash"
+mkdir -p "$cache"
+valid_archive() {
+    printf '%s  %s\n' "$ib_hash" "$1" | sha256sum -c -
+}
+if ! valid_archive "$cache/$ib"; then
+    rm -f "$cache/$ib"
+    for mirror in \
+        https://downloads.openwrt.org \
+        https://mirror.math.princeton.edu/pub/openwrt \
+        https://ftp5.gwdg.de/pub/linux/openwrt \
+        https://mirrors.ustc.edu.cn/openwrt; do
+        url="$mirror/snapshots/targets/rockchip/armv8/$ib"
+        echo "Trying $url"
+        rm -f "$cache/$ib.part"
+        for attempt in 1 2; do
+            if curl --http1.1 --fail --silent --show-error --location \
+                --connect-timeout 15 --speed-limit 16384 --speed-time 30 \
+                --max-time 120 --continue-at - "$url" -o "$cache/$ib.part"; then
+                if valid_archive "$cache/$ib.part"; then
+                    mv "$cache/$ib.part" "$cache/$ib"
+                fi
+                break
+            fi
+        done
+        rm -f "$cache/$ib.part"
+        [[ -f "$cache/$ib" ]] && break
+    done
+fi
+valid_archive "$cache/$ib"
+cp "$cache/$ib" "$ib"
 tar -xf "$ib"
 builder="$(find "$work" -maxdepth 1 -type d -name 'openwrt-imagebuilder-*' -print -quit)"
 [[ -n "$builder" ]]
