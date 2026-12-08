@@ -12,9 +12,9 @@
 
 ## 构建
 
-Actions → Build OpenWrt R28S → Run workflow。每天 UTC 04:23 检查一次；相同固件版本、nftflow 版本和构建配置提交已有 Release 时跳过。Snapshot 发布标记为 prerelease。
+Actions → Build OpenWrt R28S → Run workflow。每天 UTC 04:23 检查一次；构建完成后检查实际固件版本、nftflow 版本和构建配置提交，已有 Release 时跳过发布。Snapshot 发布标记为 prerelease。
 
-本地 Linux x86_64 环境安装工作流列出的依赖及 gh，登录 GitHub CLI 后运行：
+使用官方 ghcr.io/openwrt/imagebuilder:rockchip-armv8-SNAPSHOT 容器及其 setup.sh（官方 GPG 签名及 SHA256 校验），通过 /builder/dl 缓存软件包。本地 Linux x86_64 环境需 Docker、curl、jq、gh，登录 GitHub CLI 后运行：
 
 ```sh
 bash build.sh
