@@ -13,7 +13,13 @@ rm -rf "$root/output"
 mkdir -p "$root/output"
 cd "$work"
 
-get() { curl --fail --silent --show-error --location --retry 3 "$1" -o "$2"; }
+get() {
+    echo "Downloading $1"
+    curl --http1.1 --fail --silent --show-error --location \
+        --retry 5 --retry-all-errors --retry-max-time 300 \
+        --connect-timeout 20 --max-time 180 --remove-on-error \
+        "$1" -o "$2"
+}
 
 get "$base/sha256sums" sha256sums
 get "$base/profiles.json" profiles.json

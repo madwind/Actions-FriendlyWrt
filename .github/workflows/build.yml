@@ -20,8 +20,17 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Image Builder prerequisites
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential gawk gettext libncurses-dev libssl-dev python3 python3-setuptools rsync unzip zstd jq curl file
+          set -euo pipefail
+          missing=()
+          for package in build-essential gawk gettext libncurses-dev libssl-dev python3 python3-setuptools rsync unzip zstd jq curl file; do
+            if ! dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -qx 'install ok installed'; then
+              missing+=("$package")
+            fi
+          done
+          if (( ${#missing[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends --no-upgrade "${missing[@]}"
+          fi
       - name: Assemble firmware
         env:
           GH_TOKEN: ${{ github.token }}
