@@ -15,18 +15,53 @@ cd "$work"
 
 get() {
     echo "Downloading $1"
-    curl --http1.1 --fail --silent --show-error --location \
-        --retry 5 --retry-all-errors --retry-max-time 300 \
-        --connect-timeout 20 --max-time 180 --remove-on-error \
-        "$1" -o "$2"
+    local attempt
+    for attempt in 1 2 3 4 5 6; do
+        if curl --http1.1 --fail --silent --show-error --location \
+            --connect-timeout 20 --speed-limit 1024 --speed-time 60 \
+            --max-time 600 --continue-at - "$1" -o "$2.part"; then
+            mv "$2.part" "$2"
+            return 0
+        fi
+        sleep 5
+    done
+    return 1
 }
 
-get "$base/sha256sums" sha256sums
 get "$base/profiles.json" profiles.json
+get "$base/" target-index.html
 revision="$(jq -er '.version_code' profiles.json)"
 jq -e --arg p "$profile" '.profiles[$p] != null' profiles.json >/dev/null
-ib="$(awk '$2 ~ /openwrt-imagebuilder-.*rockchip-armv8.*\.tar\.(zst|xz)$/ {sub(/^\*/, "", $2); print $2}' sha256sums)"
-[[ -n "$ib" && "$ib" != *$'\n'* ]]
+ib="openwrt-imagebuilder-rockchip-armv8.Linux-x86_64.tar.zst"
+# The official directory index publishes the archive SHA256 directly.
+ib_hash="$(python3 - "$ib" <<'PY'
+import re, sys
+from html.parser import HTMLParser
+class Rows(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.rows = []
+        self.row = None
+    def handle_starttag(self, tag, attrs):
+        if tag == "tr":
+            self.row = []
+        if tag == "a" and self.row is not None:
+            self.row.extend(v for k, v in attrs if k == "href" and v)
+    def handle_data(self, data):
+        if self.row is not None:
+            self.row.append(data)
+    def handle_endtag(self, tag):
+        if tag == "tr" and self.row is not None:
+            self.rows.append(" ".join(self.row))
+            self.row = None
+p = Rows()
+p.feed(open("target-index.html").read())
+matches = {h for row in p.rows if sys.argv[1] in row for h in re.findall(r"\b[0-9a-f]{64}\b", row)}
+if len(matches) != 1:
+    sys.exit("Cannot find unique Image Builder SHA256 in official index")
+print(matches.pop())
+PY
+)"
 
 feed_commit="$(gh api "repos/$feed_repo/git/ref/heads/repo" --jq .object.sha)"
 feed="https://raw.githubusercontent.com/$feed_repo/$feed_commit"
@@ -41,7 +76,7 @@ if [[ "${SKIP_EXISTING:-0}" == 1 ]] && gh release view "$tag" >/dev/null 2>&1; t
 fi
 
 get "$base/$ib" "$ib"
-awk -v f="$ib" '{n=$2; sub(/^\*/, "", n); if(n==f) print $1 "  " f}' sha256sums | sha256sum -c -
+printf '%s  %s\n' "$ib_hash" "$ib" | sha256sum -c -
 tar -xf "$ib"
 builder="$(find "$work" -maxdepth 1 -type d -name 'openwrt-imagebuilder-*' -print -quit)"
 [[ -n "$builder" ]]
