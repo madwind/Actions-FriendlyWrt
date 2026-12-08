@@ -14,7 +14,7 @@
 
 Actions → Build OpenWrt R28S → Run workflow。每天 UTC 04:23 检查一次；构建前检查固件版本、nftflow 版本和构建配置提交，已有 Release 时跳过。Snapshot 发布标记为 prerelease。
 
-直接使用官方下载站的 Image Builder 压缩包，不使用 Docker。下载支持断点续传和实时进度，按官方 HTTPS 目录提供的 SHA256 校验并缓存压缩包；不单独下载大型签名校验列表。最终镜像使用 Image Builder 生成的 SHA256 校验。本地 Linux x86_64 环境安装工作流中的依赖及 gh，登录 GitHub CLI 后运行：
+直接使用官方下载站的 Image Builder 压缩包，不使用 Docker。下载支持断点续传和实时进度，按官方目录识别压缩包，下载并缓存官方签名校验列表，使用 OpenWrt 官方 Docker 仓库公钥验证 GPG 签名，再核对 SHA256。下载支持跨任务断点续传，构建任务上限 120 分钟。最终镜像使用 Image Builder 生成的 SHA256 校验。本地 Linux x86_64 环境安装工作流中的依赖及 gh，登录 GitHub CLI 后运行：
 
 ```sh
 bash build.sh

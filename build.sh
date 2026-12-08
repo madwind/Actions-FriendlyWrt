@@ -14,17 +14,25 @@ mkdir -p "$root/output"
 cd "$work"
 
 get() {
-    local attempt
+    local attempt limit=6 before after stagnant=0
+    case "$1" in "$base/"*) limit=60;; esac
     echo "Downloading $1"
-    for attempt in 1 2 3 4 5 6; do
-        echo "Download attempt $attempt/6"
+    for ((attempt=1; attempt<=limit; attempt++)); do
+        before="$(stat -c %s "$2.part" 2>/dev/null || echo 0)"
+        echo "Download attempt $attempt/$limit; resume at $before bytes"
         if curl --http1.1 --fail --show-error --location --progress-bar \
             --connect-timeout 20 --speed-limit 1024 --speed-time 60 \
-            --max-time 180 --continue-at - "$1" -o "$2.part"; then
+            --max-time 600 --continue-at - "$1" -o "$2.part"; then
             mv "$2.part" "$2"
             return 0
         fi
-        echo "Partial download: $(stat -c %s "$2.part" 2>/dev/null || echo 0) bytes"
+        after="$(stat -c %s "$2.part" 2>/dev/null || echo 0)"
+        echo "Partial download: $after bytes"
+        if (( after > before )); then stagnant=0; else stagnant=$((stagnant+1)); fi
+        if (( stagnant >= 10 )); then
+            echo "Download made no progress for 10 attempts" >&2
+            return 1
+        fi
         sleep 5
     done
     return 1
@@ -81,6 +89,31 @@ fi
 echo '[2/5] Download and verify Image Builder'
 cache="$HOME/.cache/openwrt-imagebuilder"
 mkdir -p "$cache"
+# Adapt the official Docker setup.sh verification steps for native use.
+# Keep partial downloads scoped to the expected upstream archive digest.
+signed="$cache/signed-$ib_hash"
+mkdir -p "$signed"
+if [ ! -f "$signed/sha256sums" ]; then
+    get "$base/sha256sums" "$signed/sha256sums"
+fi
+if [ ! -f "$signed/sha256sums.asc" ]; then
+    get "$base/sha256sums.asc" "$signed/sha256sums.asc"
+fi
+export GNUPGHOME="$work/gnupg"
+mkdir -m 0700 "$GNUPGHOME"
+gpg --batch --import "$root"/keys/*.asc
+if ! gpg --batch --verify "$signed/sha256sums.asc" "$signed/sha256sums"; then
+    rm -f "$signed/sha256sums" "$signed/sha256sums.asc"
+    echo "Signed checksum index changed or failed verification; retry against a fresh snapshot" >&2
+    exit 1
+fi
+signed_hash="$(awk -v f="$ib" '{n=$2; sub(/^[*]/, "", n); if(n==f) print $1}' "$signed/sha256sums")"
+if [[ "$signed_hash" != "$ib_hash" ]]; then
+    rm -f "$signed/sha256sums" "$signed/sha256sums.asc"
+    echo "Snapshot checksum index and directory disagree; retry after upstream sync" >&2
+    exit 1
+fi
+
 archive="$cache/$ib_hash-$ib"
 valid_archive() {
     [ -f "$archive" ] && printf '%s  %s\n' "$ib_hash" "$archive" | sha256sum -c -
@@ -95,6 +128,7 @@ if ! valid_archive; then
 fi
 # Keep only the current verified archive in the cache.
 find "$cache" -maxdepth 1 -type f ! -name "$ib_hash-$ib" -delete
+find "$cache" -maxdepth 1 -type d -name "signed-*" ! -name "signed-$ib_hash" -exec rm -rf {} +
 tar -xf "$archive"
 echo '[3/5] Prepare custom packages and files'
 builder="$(find "$work" -maxdepth 1 -type d -name 'openwrt-imagebuilder-*' -print -quit)"
