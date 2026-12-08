@@ -139,7 +139,18 @@ manifests=("$out"/*"$profile"*.manifest)
 grep -q '^luci-app-nftflow ' "${manifests[0]}"
 cp "${images[@]}" "${manifests[@]}" "$root/output/"
 cd "$root/output"
-gzip -t ./*.img.gz
+# OpenWrt appends fwtool metadata after the gzip stream.
+# Check the builder's checksum, then validate a metadata-free temporary copy.
+image="${images[0]##*/}"
+awk -v f="$image" '{n=$2; sub(/^\\*/, "", n); if(n==f) print $1 "  " f}' "$out/sha256sums" | sha256sum -c -
+fwtool="$(find "$builder/staging_dir" -type f -name fwtool -executable -print -quit)"
+[[ -n "$fwtool" ]]
+"$fwtool" -i "$work/image-metadata.json" "$image"
+jq -e --arg p "$profile" '.supported_devices | any(. == $p or . == "friendlyarm,nanopi-r28s")' "$work/image-metadata.json" >/dev/null
+cp "$image" "$work/check.img.gz"
+"$fwtool" -s /dev/null -t "$work/check.img.gz" || :
+"$fwtool" -i /dev/null -t "$work/check.img.gz"
+gzip -t "$work/check.img.gz"
 sha256sum ./*.img.gz ./*.manifest > SHA256SUMS
 printf '%s\n' "$tag" > release-tag
 printf 'Official OpenWrt SNAPSHOT: %s\nDevice: %s\nRoot partition: %s MiB\nNftFlow: %s\nPackage feed commit: %s\n' "$revision" "$profile" "$size" "$version" "$feed_commit" > build-info.txt
