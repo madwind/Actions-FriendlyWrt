@@ -61,6 +61,12 @@ CONFIG_CCACHE=y
 # CONFIG_PACKAGE_r8152-firmware is not set
 
 # OpenWrt 25.12 rockchip/armv8 release user-space package set.
+CONFIG_PACKAGE_ca-bundle=y
+CONFIG_PACKAGE_ethtool=y
+CONFIG_PACKAGE_ip-full=y
+CONFIG_PACKAGE_kmod-nft-fib=y
+CONFIG_PACKAGE_kmod-nft-tproxy=y
+CONFIG_PACKAGE_nftables=y
 CONFIG_PACKAGE_cgi-io=y
 CONFIG_DRIVER_11AC_SUPPORT=y
 CONFIG_DRIVER_11AX_SUPPORT=y

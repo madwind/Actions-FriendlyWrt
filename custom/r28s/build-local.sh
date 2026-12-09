@@ -46,6 +46,8 @@ cd ..
 wait "$kernel_pid"
 trap - EXIT
 
+bash "$ROOT_DIR/custom/r28s/customize-rootfs.sh"
+
 # Let FriendlyElec assemble the final image through its unchanged build.sh entry point.
 SDFUSE_NONINTERACTIVE=1 ./build.sh sd-img
 

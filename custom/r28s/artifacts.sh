@@ -25,6 +25,8 @@ package_friendlywrt() {
     # shellcheck disable=SC1091
     source .current_config.mk
 
+    bash "$ROOT_DIR/custom/r28s/customize-rootfs.sh"
+
     tar czf "$ARTIFACT_DIR/rootfs-friendlywrt-${VERSION}.tgz" \
         "${FRIENDLYWRT_SRC}/${FRIENDLYWRT_ROOTFS}" \
         "${FRIENDLYWRT_SRC}/${FRIENDLYWRT_PACKAGE_DIR}"
